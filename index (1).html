@@ -1,0 +1,231 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Maison des alizés · Séisme en Guadeloupe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d272b;color:#f7f2dc;font:16px/1.45 "DM Sans",system-ui,sans-serif}header,footer,#bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:14px 3vw;border-bottom:1px solid #436064}header b{font:22px Georgia}header small{margin-left:auto;letter-spacing:.13em;font:12px monospace}main{max-width:1550px;margin:auto;padding:18px 3vw}#view{position:relative;border-radius:12px;overflow:hidden;background:#214549}canvas{display:block;width:100%;height:clamp(360px,65vh,770px);touch-action:none;outline-offset:-4px}#overlay{position:absolute;top:14px;left:14px;background:#112f32ee;padding:10px 15px;border-left:4px solid #ffd17e;max-width:min(86%,580px);pointer-events:none}#overlay b{display:block;font:700 11px monospace;letter-spacing:.12em;color:#ffda93}#bar{padding:13px 0}button,select,textarea{font:inherit;border:1px solid #728e87;border-radius:8px;padding:8px 13px}button{cursor:pointer;color:#123c38;background:#f1edda}button:disabled{opacity:.55}#go{background:#ffd08a}#vr{background:#abdece}#feedback{color:#ffe4ab}kbd{background:#264749;border:1px solid #577074;padding:1px 4px;border-radius:4px}details{border-top:1px solid #446266;padding:10px 0}summary{cursor:pointer}textarea{width:100%;margin:5px 0;background:#ecf3e8}a{color:#b8f2d6}p{margin:6px 0}h2{font:27px Georgia;margin:8px 0}#recap{background:#1a4142;padding:16px;border-radius:10px}small{font-size:13px}footer{padding:5px 0}button:focus-visible{outline:3px solid white}label{display:block}
+#overlay.central{top:46%;left:50%;transform:translate(-50%,-50%);text-align:center;width:max-content}#quiz{padding:12px;background:#234c4c;margin:10px 0}#quiz button{margin:4px} #portal,#replay{background:#f6c983;margin:6px 0}</style><header><b>Maison des alizés</b><small>GUADELOUPE / EXERCICE SISMIQUE</small></header><main>
+<div id="view"><canvas id="screen" tabindex="0" aria-label="Maison en trois dimensions, vue à la première personne"></canvas><div id="overlay"><b id="stage">REPÉRAGE</b><span id="msg">Identifie la table et les objets en hauteur.</span></div></div>
+<div id="bar"><b>Départ à l’étage</b><button id="go">Répondre puis déclencher</button><button id="duck">S’accroupir · C</button><button id="vr">Entrer en VR</button><button id="reset">Recommencer</button></div>
+<div id="quiz"><b id="question"></b> <button id="yes">Oui</button> <button id="no">Non</button></div><button id="portal" hidden>Étape 2 · Traverser le tableau</button><button id="replay" hidden>Revoir la rupture</button><div id="feedback" role="status"></div><p><kbd>Z Q S D</kbd> ou flèches pour marcher · Glisser la souris pour regarder · <kbd>J</kbd> / <kbd>L</kbd> pour pivoter · <kbd>C</kbd> pour s’accroupir · <kbd>E</kbd> pour déclencher.</p>
+<section id="recap" hidden><h2>Retour d’expérience</h2><p id="report"></p><label>Après · Compare tes prédictions aux chutes observées. Comment une rupture sous la mer peut-elle faire bouger les objets de la maison ?<textarea id="after" rows="2"></textarea></label><button id="export">Télécharger le carnet</button></section>
+<details><summary>Carnet du binôme · avant la secousse</summary><label>Avant · Quels objets pourraient tomber ou basculer ? Où se trouve le pantin par rapport à eux ?<textarea id="first" rows="2"></textarea></label><label>Avant · Où penses-tu que la secousse commence ? Dessine ou décris son trajet.<textarea id="second" rows="2"></textarea></label></details>
+<details><summary>Commandes du casque et consignes du scénario</summary><p>Ouvre cette page en HTTPS dans un navigateur WebXR compatible. Pour le questionnaire, réponds avec les gâchettes : gauche pour « oui », droite pour « non ». Joystick gauche pour avancer selon ton regard, joystick droit pour pivoter de 30°, gâchette pour déclencher, bouton de prise latéral pour abaisser ou relever ton avatar. Au rassemblement, vise le tableau avec une manette et presse la gâchette. Dans le monde géologique, une pression rejoue l’animation terminée. Quitte le mode immersif depuis le menu système du casque.</p><p>Utilise les manettes depuis un espace réel dégagé. Le bouton de prise permet de passer virtuellement sous la table en restant assis ou debout. Repère la table avant le déclenchement. Pendant la secousse, reste sous son plateau et protège ta tête et ta nuque. Quand elle cesse, vérifie le passage, descends si tu es à l’étage et rejoins la zone dégagée balisée dans le jardin. Dans cet exercice, l’escalier reste praticable.</p><p>Maison fictive inspirée de l’habitat guadeloupéen. Les mouvements et chutes sont scénarisés. <a href="https://www.guadeloupe.gouv.fr/content/download/23698/146047/file/infog_seisme.pdf">Consignes de la préfecture de Guadeloupe (PDF)</a>.</p><p>Étape 2 · Coupe pédagogique inspirée de la faille du Roseau, rompue lors du séisme des Saintes du 21 novembre 2004. Les distances, vitesses et déplacements sont schématiques. <a href="https://www.ipgp.fr/actus-et-agenda/actualites/campagne-subsaintes-2017-les-traces-des-seismes-sous-mer/">Étude Subsaintes · IPGP</a></p></details></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),cv=$('screen'),gl=cv.getContext('webgl',{alpha:false,antialias:true,xrCompatible:true});
+if(!gl){$('feedback').textContent='Active l’accélération graphique ou ouvre cette page dans un navigateur prenant en charge WebGL.';throw Error('WebGL indisponible')}
+const I=()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+function mul(a,b){const o=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)o[j*4+i]+=a[k*4+i]*b[j*4+k];return o}
+function trans(x,y,z){let m=I();m[12]=x;m[13]=y;m[14]=z;return m}
+function ry(a){let m=I();m[0]=m[10]=Math.cos(a);m[2]=-Math.sin(a);m[8]=Math.sin(a);return m}
+function rx(a){let m=I();m[5]=m[10]=Math.cos(a);m[6]=Math.sin(a);m[9]=-m[6];return m}
+function rz(a){let m=I();m[0]=m[5]=Math.cos(a);m[1]=Math.sin(a);m[4]=-m[1];return m}
+function project(aspect){const n=.055,f=120,s=1.48;return new Float32Array([s/aspect,0,0,0,0,s,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])}
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,'attribute vec3 p,c; attribute vec2 uv; uniform mat4 vp,m; varying lowp vec3 color; varying mediump vec2 tex; varying mediump float altitude;void main(){altitude=(m*vec4(p,1.0)).y;gl_Position=vp*m*vec4(p,1.0);color=c;tex=uv;}'));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision mediump float; varying lowp vec3 color; varying mediump vec2 tex;uniform sampler2D pic;uniform float brightness;varying mediump float altitude;uniform float front;void main(){if(front>0.5 && altitude>3.25)discard;vec4 t=texture2D(pic,tex);if(t.a<0.1)discard;gl_FragColor=vec4(color*t.rgb*brightness,1.0);}'));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
+const pos=gl.getAttribLocation(prog,'p'),col=gl.getAttribLocation(prog,'c'),uv=gl.getAttribLocation(prog,'uv'),vpLoc=gl.getUniformLocation(prog,'vp'),modelLoc=gl.getUniformLocation(prog,'m');
+function tex(canvas){let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);if(canvas)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));for(let k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(let k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);return t}
+const white=tex(null),staticVerts=[],objects=[],walls=[],drops=[],signs=[];
+const floorH=3.15,TX=-.5,TZ=-.7;
+function rgb(h){let n=parseInt(h,16);return [n>>16,(n>>8)&255,n&255].map(a=>a/255)}
+function quad(buf,pts,h,lit=1){const color=rgb(h).map(v=>v*lit);for(let i of [0,1,2,0,2,3])buf.push(...pts[i],...color,i===1||i===2?1:0,i>1?0:1)}
+function block(x,y,z,w,h,d,color,buf=staticVerts){const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,t=y+h;
+ const v=[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],[x0,t,z0],[x1,t,z0],[x1,t,z1],[x0,t,z1]];
+ [[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7],[3,2,1,0]].forEach((f,i)=>quad(buf,f.map(j=>v[j]),color,[.79,.87,.96,.84,1,.68][i]))}
+function upload(v){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);return {b,n:v.length/8}}
+function drawable(v,model=I(),texture=white){const o={...upload(v),model,texture};objects.push(o);return o}
+function solid(x,y,z,w,h,d,color){block(x,y,z,w,h,d,color);walls.push({x,y,z,w,h,d})}
+function labelTex(lines,bg='#154c4e'){const c=document.createElement('canvas');c.width=768;c.height=192;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,768,192);g.fillStyle='#e6b66d';g.fillRect(0,0,12,192);g.textAlign='center';g.textBaseline='middle';lines.forEach((s,i)=>{g.fillStyle=i?'#e1f0dc':'#fff7dc';g.font=(i?'500 37px':'bold 50px')+' system-ui';g.fillText(s,390,lines.length===1?96:i?132:62,720)});return tex(c)}
+function sign(x,y,z,w,lines,yaw=0){let v=[];quad(v,[[-w/2,-w/8,0],[w/2,-w/8,0],[w/2,w/8,0],[-w/2,w/8,0]],'ffffff');return drawable(v,mul(trans(x,y,z),ry(yaw)),labelTex(lines))}
+function pottery(buf,w,h,color){const rings=[[.0,.62],[.16,.85],[.52,1],[.80,.82],[.90,.51],[1,.55]];const n=14;
+ for(let j=0;j<rings.length-1;j++)for(let i=0;i<n;i++){const pt=(r,k)=>[w*.5*r[1]*Math.cos(k*2*Math.PI/n),h*r[0],w*.5*r[1]*Math.sin(k*2*Math.PI/n)];quad(buf,[pt(rings[j],i),pt(rings[j],i+1),pt(rings[j+1],i+1),pt(rings[j+1],i)],color,.83+.15*Math.cos(i*2*Math.PI/n-1))}}
+function moving(x,y,z,w,h,d,color,kind,delay=0,direction=1,floor=0){let v=[];
+ if(kind==='fall'&&(delay===2||direction<0))pottery(v,w,h,color);
+ else if(kind==='fall'){for(let i=0;i<3;i++){block(0,i*h/3,0,w,h*.28,d,color,v);block(.004,i*h/3+.013,.003,w*.96,h*.194,d*1.02,'e0d4ac',v)}}
+ else block(0,0,0,w,h,d,color,v);let mesh=drawable(v,trans(x,y,z));drops.push({x,y,z,w,h,d,mesh,kind,delay,direction,floor})}
+function printLandscape(y){
+ const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');g.fillStyle='#eed8a8';g.fillRect(0,0,512,256);g.fillStyle='#d78a62';g.beginPath();g.arc(366,70,42,0,Math.PI*2);g.fill();g.fillStyle='#6fa9aa';g.fillRect(0,150,512,106);
+ for(const [color,path] of [['#668982',[[0,163],[0,137],[71,102],[108,115],[155,83],[192,95],[226,125],[294,154]]],['#3c6965',[[30,166],[86,149],[140,146],[187,117],[219,121],[260,99],[290,112],[341,139],[390,155],[490,167]]],['#d6c298',[[0,240],[101,211],[172,213],[246,204],[375,215],[512,214],[512,256],[0,256]]]]){g.fillStyle=color;g.beginPath();path.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath();g.fill()}
+ g.fillStyle='#f1e3c5';for(let i=0;i<25;i++)g.fillRect(i*73%480,175+i*13%28,15+i%14,2);
+ let v=[];quad(v,[[-1.30,-.65,0],[1.30,-.65,0],[1.30,.65,0],[-1.30,.65,0]],'ffffff');block(-1.78,y+1.02,-4.36,2.76,1.44,.09,'856b43');drawable(v,trans(-1.78,y+1.74,-4.295),tex(c))}
+function fixture(f){ // The windows have open slats and views of the garden.
+ const y=f*floorH;
+ solid(0,y,-4.5,9.4,2.95,.16,'dfd3ad');solid(-4.6,y,0,.16,.92,9,'adc5a7');solid(-4.6,y+2.55,0,.16,.4,9,'adc5a7');
+ for(let z of [-4.25,-2.5,0,2.5,4.25])solid(-4.6,y+.92,z,.18,1.64,.20,'659a86');
+ for(let z of [-3.5,-1.25,1.25,3.5])for(let j=0;j<4;j++)block(-4.61,y+1.08+j*.34,z,.28,.08,1.35,'7baca0');
+ if(f){solid(0,y,4.5,9.4,2.95,.16,'e0d6b5');solid(4.6,y,1.12,.16,2.95,6.76,'c4d2b7');solid(4.6,y,-4.36,.16,2.95,.30,'c4d2b7');block(4.6,y+2.43,-3.25,.2,.52,2.0,'c4d2b7')}
+ else{solid(4.6,y,0,.16,2.95,9,'c4d2b7');solid(-2.78,y,4.5,3.8,2.95,.16,'e0d6b5');solid(2.78,y,4.5,3.8,2.95,.16,'e0d6b5');block(0,2.4,4.5,1.8,.55,.16,'e0d6b5')}
+ block(0,y-.12,0,9.4,.12,9.15,'ceab78');for(let j=0;j<19;j++)block(0,y+.001,-4.35+j*.48,9.2,.006,.014,'b68d60');
+ for(const x of [-3.15,0,3.15])block(x,y+2.81,0,.15,.15,9,'96744c');
+ block(0,y+.009,.25,4.4,.012,3.75,'90a998');for(let x of [-2.03,2.03])block(x,y+.023,.25,.08,.008,3.62,'d7bc85');
+ moving(TX,y+1.03,TZ,2.7,.15,1.6,'a57245','shake',0,1,y);
+ block(TX,y+.027,TZ,2.80,.004,1.70,'798e7e');for(let a of [-1.15,1.15])for(let b of [-.62,.62])solid(TX+a,y,TZ+b,.14,1.04,.14,'91643d');
+ // Books and pots slide off a shelf toward the walking area.
+ solid(2.35,y,-4.03,3.15,1.93,.62,'996e49');
+ for(let j=0;j<8;j++)block(1.13+j*.32,y+.23,-3.697,.22,.94,.055,['286d67','c98260','ddba77','5b8393'][j%4]);
+ for(let j=0;j<4;j++)moving(1.19+j*.73,y+1.93,-3.80,.27,.34+j*.04,.27,['c9734f','397f78','d8b57e','7f9db0'][j],'fall',2+j*1.9,1,y);
+ solid(3.94,y,1.65,1.03,.44,2.15,'6f958c');block(4.28,y+.43,1.65,.25,.53,2.18,'588175');moving(3.87,y+.44,1.65,.78,.22,2.0,'a3c3ab','shake',.4,1,y);
+ moving(-3.85,y+1.49,2.15,.40,.53,.36,'c77d4e','fall',5, -1,y);solid(-3.85,y,2.15,.85,1.49,.84,'917859');
+ moving(2.35,y+2.13,-4.34,.83,.50,.08,'e9b86a','frame',8,1,y);
+ moving(-2.7,y,.9,.57,.60,.57,'a7875b','shake',.3,1,y);
+ block(-.4,y+2.49,-.85,.045,.39,.045,'7a674b');moving(-.4,y+2.31,-.85,.57,.19,.48,'d7aa64','shake',0,1,y);
+ printLandscape(y);sign(-1.78,y+.81,-4.37,1.56,['Les Saintes']);
+ if(f)sign(4.48,y+2.52,-3.24,1.64,['ESCALIER','Après la secousse'],-Math.PI/2);
+ else sign(0,y+2.62,4.39,1.6,['JARDIN','Sortie'],Math.PI)
+}
+fixture(0);fixture(1);block(0,6.1,0,9.95,.16,9.8,'b89e74');
+block(5.6,floorH-.16,-3.41,2.27,.16,2.34,'b99267');
+for(let j=0;j<18;j++){let z=-2.22+(j+.5)*.33;block(5.62,0,z,1.94,floorH*(18-j)/18,.335,'ba9a70');block(5.62,floorH*(18-j)/18,z+.14,1.94,.009,.035,'ead4a0');if(j%2===0)block(6.55,floorH*(18-j)/18,z,.09,.84,.09,'688c79')}
+block(5.64,3.15,-4.53,2.22,.91,.08,'84a78c');block(6.64,3.15,-3.4,.09,.88,2.3,'84a78c');
+block(0,-.29,2,110,.15,110,'84ad86');block(0,-.14,8,3,.135,7.2,'d7c79b');block(5.6,-.14,6.2,2.05,.135,5.3,'d7c79b');
+block(1,-.13,14,6,.14,5,'4d9c89');for(const x of [-1.8,3.8])block(x,.012,14,.085,.012,4.6,'ead69a');
+block(1,0,16.6,.14,1.85,.14,'7f7457');sign(1,1.8,16.5,2.45,['RASSEMBLEMENT','Espace dégagé'],Math.PI);
+function palm(x,z,h){block(x,-.13,z,.33,h,.32,'9c8764');for(let k=0;k<9;k++){const a=k*.698,l=2.3;quad(staticVerts,[[x,h-.12,z],[x+Math.cos(a)*1.2-Math.sin(a)*.35,h+.38,z+Math.sin(a)*1.2+Math.cos(a)*.35],[x+Math.cos(a)*l,h-.87,z+Math.sin(a)*l],[x+Math.cos(a)*1.15+Math.sin(a)*.24,h+.19,z+Math.sin(a)*1.15-Math.cos(a)*.24]],k%2?'438575':'548e66')}}
+for(const [x,z,h] of [[-8,1,4.5],[-11,-8,6.0],[10,-4,4.85],[-10,11,4.7],[13,8,5.2],[9,23,5.9]])palm(x,z,h);
+for(let k=0;k<18;k++){const a=k*6.28/18,x=Math.sin(a)*41,z=Math.cos(a)*41;quad(staticVerts,[[x-13,-.2,z],[x-2,4+3*Math.cos(k*2),z],[x+2,5+2*Math.sin(k),z],[x+12,-.2,z]],k%2?'87ad96':'759e8c')}
+// Two separate sets of meshes share the camera and immersive session.
+const predictions=[],questions=['Les livres en hauteur peuvent-ils tomber ?','Le vase près de la fenêtre peut-il chuter ?','Le meuble haut peut-il atteindre le pantin ?','Le tapis au sol peut-il te tomber dessus ?'];
+let geoTime=0,fade=0,didExit=false;
+function answer(value){if(phase!=='repere'||predictions.length>=questions.length)return;predictions.push(value);warnUntil=0;syncQuiz();updateHUD()}
+function syncQuiz(){$('quiz').hidden=predictions.length===questions.length;$('question').textContent=questions[predictions.length]||''}
+function predictionSummary(){return questions.map((q,i)=>q+' → '+(predictions[i]?'oui':'non')).join(' · ')+' | Observations : des livres et le vase chutent ; le meuble bascule sur le pantin ; le tapis reste au sol.'}
+// Neutral articulated mannequin, visible beyond the shelter.
+const mx=1.05,mz=-1.94;
+for(let a of [-.115,.115]){block(mx+a,floorH,mz,.16,.73,.19,'acb9b6');block(mx+a,floorH,mz+.05,.18,.1,.27,'aab5b3')}
+block(mx,floorH+.73,mz,.40,.49,.23,'bec9c5');block(mx,floorH+1.21,mz,.13,.1,.13,'aab5b2');block(mx,floorH+1.30,mz,.24,.29,.23,'c5cfcb');
+for(let a of [-.27,.27])block(mx+a,floorH+.68,mz,.12,.49,.15,'b3bfba');
+const shelving=[];for(let a of [-.49,.49])block(a,0,0,.08,2.18,.42,'986c43',shelving);
+for(let h of [.09,.69,1.38,2.11])block(0,h,0,1.04,.08,.46,'c29158',shelving);
+const cabinet=drawable(shelving,trans(mx,floorH,-3.22));
+sign(1,1.8,16.42,2.8,['ÉTAPE 2  →','Entrer dans la faille'],Math.PI);
+function enterPortal(){if(phase==='bilan'&&fade===0)fade=.8}
+function hitPortal(px,py,pz,dx,dy,dz){const t=(16.42-pz)/dz;if(t>0&&Math.abs(px+dx*t-1)<1.45&&Math.abs(py+dy*t-1.8)<.42)enterPortal()}
+function beginGeo(){phase='geologie';geoTime=0;x=0;z=4.6;y=0;low=false;pitch=.08;yaw=session?-headYaw:0;wasTracking=false;warnUntil=0;$('portal').hidden=true;$('replay').hidden=false;$('duck').disabled=true;updateHUD()}
+const startGeo=objects.length;
+function section(right){let buf=[];for(let j=0;j<5;j++){const y0=-3+j*1.25,y1=y0+1.25;const edge=v=>-.52*(v-.3);const xs=v=>right?[edge(v)+.025,7]:[-7,edge(v)-.025];let [a,b]=xs(y0),[c,d]=xs(y1);
+ quad(buf,[[a,y0,-3],[b,y0,-3],[d,y1,-3],[c,y1,-3]],['605764','775e63','936e63','a88569','b19e79'][j],right?.93:1);
+ if(j===4)quad(buf,[[c,y1,-3],[d,y1,-3],[d,y1,-8],[c,y1,-8]],'86bab0')}
+ return drawable(buf)}
+const rockA=section(false),rockB=section(true);
+const sea=[];block(0,3.95,-6,15,.08,5.3,'479eaa',sea);drawable(sea);
+sign(-.2,4.65,-4.4,3.1,['MER DES SAINTES','Surface de la mer']);
+sign(2.9,3.55,-3.2,2.8,['FOND MARIN']);
+sign(-3.4,-.14,-2.87,2.7,['FAILLE DU ROSEAU','Coupe schématique']);
+let spark=[];block(0,-.10,0,.20,.20,.1,'ffd271',spark);const focusMarker=drawable(spark,trans(0,.3,-2.83));
+const fronts=[];for(let k=0;k<3;k++){const buf=[];for(let i=0;i<96;i++){const a=i*2*Math.PI/96,b=(i+1)*2*Math.PI/96;const pt=(a,r)=>[r*Math.cos(a),r*Math.sin(a),0];quad(buf,[pt(a,1),pt(b,1),pt(b,.977),pt(a,.977)],k%2?'f4c684':'a7e8e0')}const wave=drawable(buf);wave.front=true;fronts.push(wave)}
+const island=[];quad(island,[[-6.8,3.24,-3.04],[-3.2,3.24,-3.04],[-3.9,4.18,-3.04],[-5.6,4.18,-3.04]],'8ca87b');drawable(island);
+const miniature=[];block(0,0,0,.82,.51,.64,'e8d6ae',miniature);block(0,.51,0,.96,.10,.78,'b76d52',miniature);block(0,.02,.33,.15,.33,.05,'38716b',miniature);const islandHouse=drawable(miniature,trans(-4.3,4.18,-3.8));
+const geology=objects.splice(startGeo);
+function updateGeo(){const wiggle=geoTime>8&&geoTime<13?.044*Math.sin(geoTime*15)*Math.sin(Math.PI*(geoTime-8)/5):0;islandHouse.model=trans(-4.3+wiggle,4.18,-3.8);const slip=Math.min(1,Math.max(0,(geoTime-4)/1.1));rockB.model=trans(.25*slip,-.48*slip,0);
+ fronts.forEach((o,k)=>{const r=Math.min(12,Math.max(0,(geoTime-4-k*.65)*1.24));let m=trans(0,.3,-2.9);m[0]=m[5]=r>=12?0:r;o.model=m})}
+function geoCaption(){if(geoTime<4)return ['SOUS LES SAINTES','Observe les couches de part et d’autre du plan incliné.'];if(geoTime<7)return ['RUPTURE AU FOYER','Les roches glissent brusquement le long de la faille.'];if(geoTime<14)return ['PROPAGATION','Les arcs représentent les ondes qui traversent les roches.'];if(geoTime<22)return ['JUSQU’À LA MAISON','Les ondes mettent le sol en mouvement ; les objets oscillent.'];return ['ANIMATION TERMINÉE','Explique le trajet du foyer à la maison. Gâchette / E : revoir.']}
+
+drawable(staticVerts);
+let phase='repere',elapsed=0,coveredTime=0,coveredEnd=false,riskTime=0,early=false,nearFall=false,low=false,x=0,z=1.55,y=floorH,yaw=0,pitch=-.12,keys=new Set(),recent=0;
+let session=null,space=null,layer=null,headY=1.63,headYaw=0,trackX=0,trackZ=0,wasTracking=false,anchorX=0,anchorZ=0,snap=false,lastTime=0,readout='',warn='',warnUntil=0;
+const cntrls=document.querySelectorAll('#level,#go,#duck,#reset');
+function info(s){$('feedback').textContent=s}
+function message(s){warn=s;warnUntil=performance.now()+2200}
+const inside=(a,b)=>Math.abs(a)<4.7&&Math.abs(b)<4.58;
+function roomFloor(a,b,old){
+ if(inside(a,b))return old>2.6?floorH:0;
+ if(a>=4.52&&a<=6.67&&b>=-4.55&&b<=-2.22)return floorH;
+ if(a>=4.57&&a<=6.65&&b> -2.22&&b<3.72)return Math.max(0,(3.72-b)/5.94*floorH);
+ return 0
+}
+function under(a,b){return Math.abs(a-TX)<1.24&&Math.abs(b-TZ)<.68}
+function height(){return low?Math.min(headY,.73):headY}
+function cover(){return inside(x,z)&&under(x,z)&&height()<.99}
+function canStep(a,b){
+ if(Math.abs(a)>23||b< -18||b>24)return false;
+ let next=roomFloor(a,b,y);
+ if(Math.abs(next-y)>.28)return false;
+ if((phase==='secousse'||phase==='repere')&&inside(x,z)&&!inside(a,b)){if(phase==='secousse')early=true;message('Attends la fin des secousses à couvert.');return false}
+ // Rails and openings of the outdoor staircase.
+ if(next>.22&&!inside(a,b)&&(a>6.39||b< -4.28))return false;
+ if(inside(a,b)&&under(a,b)&&height()>=.99)return false;
+ for(const o of walls){
+ if(next+.16>=o.y+o.h||next+height()<o.y)continue;
+ if(Math.abs(a-o.x)<o.w/2+.16&&Math.abs(b-o.z)<o.d/2+.16)return false}
+ return true
+}
+function move(dx,dz){if(phase==='geologie'){x=Math.max(-2.5,Math.min(2.5,x+dx));z=Math.max(2,Math.min(7,z+dz));return}let n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.095));for(let i=0;i<n;i++){if(canStep(x+dx/n,z)){x+=dx/n;y=roomFloor(x,z,y)}if(canStep(x,z+dz/n)){z+=dz/n;y=roomFloor(x,z,y)}}}
+function posture(){if(low&&under(x,z)){message('Reste accroupi pour ressortir de sous la table.');return}low=!low;$('duck').textContent=low?'Se relever · C':'S’accroupir · C'}
+function reset(){$('duck').disabled=false;predictions.length=0;geoTime=0;fade=0;didExit=false;$('portal').hidden=$('replay').hidden=true;$('go').textContent='Déclencher le séisme';$('quiz').hidden=false;syncQuiz();phase='repere';elapsed=coveredTime=riskTime=0;coveredEnd=early=nearFall=low=false;x=TX;z=1.55;y=floorH;yaw=0;pitch=-.12;warn='';warnUntil=0;$('recap').hidden=true;$('after').value='';$('go').disabled=false;$('duck').textContent='S’accroupir · C';wasTracking=false;keys.clear();updateHUD()}
+function trigger(){if(phase==='bilan'){enterPortal();return}if(phase==='geologie'){if(geoTime>=22)geoTime=0;return}if(predictions.length<questions.length){message('Réponds aux questions avant de lancer la secousse.');return}if(phase!=='repere')return;
+ if(!inside(x,z)||Math.hypot(x-TX,z-TZ)>3.2){message('Pour cet essai, pars de la pièce, près de la table.');return}
+ phase='secousse';elapsed=0;$('go').disabled=true;updateHUD()}
+function stateText(){if(performance.now()<warnUntil)return [phase==='repere'?'REPÉRAGE':'EXERCICE',warn];
+ if(phase==='geologie')return geoCaption();
+ if(phase==='bilan')return ['ÉTAPE 1 TERMINÉE','Au rassemblement : active le tableau Étape 2.'];
+ if(phase==='repere'&&predictions.length<questions.length)return ['PRÉDIRE · '+(predictions.length+1)+'/4',questions[predictions.length]+(session?' · G : oui / D : non':'')];
+ if(phase==='repere')return ['REPÉRAGE',session?'Repère la table. Gâchette pour déclencher.':'Repère la table, les fenêtres et les objets en hauteur.'];
+ if(phase==='secousse')return ['SECOUSSE',cover()?'À couvert. Protège tête et nuque. Reste ici.':'Sous la table proche. Protège ta tête et ta nuque.'];
+ if(phase==='sortie'&&didExit&&y<.2)return ['VOUS ÊTES BIEN SORTIS','Rejoignez la zone verte de rassemblement.'];
+ if(phase==='sortie'&&inside(x,z))return ['DIRIGEZ-VOUS VERS LA SORTIE',cover()?'Secousse terminée. Ressortez de sous la table.':'Prenez l’escalier au fond à droite.'];
+ if(phase==='sortie')return ['APRÈS LA SECOUSSE',cover()?'Secousse terminée. Ressors accroupi, puis relève-toi.':inside(x,z)?(y>2?'Escalier au fond à droite. Vérifie le passage.':'Sors par la porte du jardin, face à l’étagère.'):'Éloigne-toi de la façade. Rejoins le rectangle vert.'];
+ return ['POINT DE RASSEMBLEMENT',session?(coveredEnd?'À couvert en fin de secousse.':'Abri à revoir.')+' Gâchette pour rejouer.':'Exercice terminé. Retrouve ton bilan sous la vue.']}
+let hud=sign(0,-100,0,1.42,['MAISON DES ALIZÉS','Repérage']);objects.pop();
+function updateHUD(){let lines=stateText(),str=lines.join('|');if(str===readout)return;readout=str;$('overlay').className=phase==='sortie'?'central':'';$('stage').textContent=lines[0];$('msg').textContent=lines[1];gl.deleteTexture(hud.texture);hud.texture=labelTex(lines,phase==='secousse'?'#754120':'#16494b')}
+function finish(){phase='bilan';$('portal').hidden=false;$('recap').hidden=false;const lines=[coveredEnd?'Tu étais sous la table à la fin des secousses.':'À la fin des secousses, ton avatar était hors de l’abri.', 'Temps détecté sous la table : '+Math.round(coveredTime)+' s sur 18 s.',early?'Tu as essayé de sortir pendant la secousse. À l’étage, attends sa fin à couvert.':'Tu as emprunté la sortie après la secousse.',riskTime>.5?'Le parcours t’a amené près des étagères, du vase ou des fenêtres.':'Tu as gardé tes distances avec les zones d’exposition.',nearFall?'Un objet est tombé près de ton avatar.':'', 'Tu as rejoint la zone de rassemblement.',predictionSummary()];$('report').textContent=lines.filter(Boolean).join(' ');updateHUD()}
+function animate(dt){
+ if(fade>0){fade=Math.max(0,fade-dt);if(fade<=.4&&phase==='bilan')beginGeo()}
+ if(phase==='geologie'){geoTime=Math.min(22,geoTime+dt);updateGeo();updateHUD();return}
+ const tip=Math.min(1,Math.max(0,(elapsed-6)/1.45));
+ cabinet.model=mul(trans(1.05,floorH,-3.22),rx(tip*tip*.99));
+ if(phase==='sortie'&&!inside(x,z)&&y<.2)didExit=true;
+ 
+ if(phase==='secousse'){elapsed=Math.min(18,elapsed+dt);if(cover())coveredTime+=dt;if((x< -3.4||z< -3.15)&&inside(x,z))riskTime+=dt;
+ if(elapsed>=18){coveredEnd=cover();phase='sortie'}}
+ const t=elapsed,shaking=phase==='secousse',envelope=shaking?Math.min(1,t*2,(18-t)*1.5):0;
+ for(const o of drops){let dx=0,dy=0,dz=0,tilt=0,roll=0;
+ if(o.kind==='shake'){dx=.056*envelope*Math.sin(12*t+o.delay);dz=.030*envelope*Math.sin(17*t+o.x);roll=.018*envelope*Math.sin(11*t)}
+ else {let u=Math.max(0,t-o.delay);let slide=Math.min(1,u/.75);let fall=Math.max(0,u-.75);let heightDrop=o.y-o.floor;let landed=Math.sqrt(2*heightDrop/6);let resting=fall>=landed;
+ if(o.kind==='frame'){dz=slide*.76;tilt=Math.min(1,fall/landed)*1.56;dy=-Math.min(heightDrop,3*fall*fall)+.04*slide}
+ else{dz=slide*(o.direction===1?.91:.69);dx=o.direction*.22*slide;roll=.11*Math.sin(t*12)*envelope*(1-slide);dy=-Math.min(heightDrop,3*fall*fall)}
+ if(resting&&fall-landed<.35)dy+=.055*Math.sin((fall-landed)*Math.PI/.35);
+ if(shaking&&fall>0&&fall<=landed+.15&&Math.abs(y-o.floor)<.2&&Math.hypot(x-o.x-dx,z-o.z-dz)<.72&&!cover())nearFall=true}
+ o.mesh.model=mul(trans(o.x+dx,o.y+dy,o.z+dz),mul(rx(tilt),rz(roll)))}
+ if(phase==='sortie'&&Math.abs(x-1)<3&&Math.abs(z-14)<2.5&&y<.2)finish();
+ updateHUD()
+}
+function exportNotes(){let a=document.createElement('a');let url=URL.createObjectURL(new Blob([['Maison des alizés — exercice sismique','Départ à l’étage',predictionSummary(),'Élève 1 : '+$('first').value,'Élève 2 : '+$('second').value,$('report').textContent,'Après l’exercice : '+$('after').value].join('\n\n')],{type:'text/plain;charset=utf-8'}));a.href=url;a.download='Bilan-maison-seisme.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$('go').onclick=trigger;$('duck').onclick=posture;$('reset').onclick=reset;$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);$('portal').onclick=enterPortal;$('replay').onclick=()=>{geoTime=0};$('export').onclick=exportNotes;
+let drag=null;
+cv.onpointerdown=e=>{cv.focus();drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.006;pitch=Math.max(-1.27,Math.min(1.27,pitch-(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+window.addEventListener('keydown',e=>{if(session||['TEXTAREA','INPUT','SELECT'].includes(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(!['z','q','w','a','s','d','j','l','c','e','arrowup','arrowdown','arrowleft','arrowright'].includes(k))return;e.preventDefault();keys.add(k);if(!e.repeat){if(k==='c')posture();if(k==='e')trigger()}});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
+function navigate(side,forward,heading,dt){const length=Math.max(1,Math.hypot(side,forward)),speed=(low?1.38:2.05)*dt/length;
+ move((side*Math.cos(heading)-forward*Math.sin(heading))*speed,(-side*Math.sin(heading)-forward*Math.cos(heading))*speed)}
+const frontLoc=gl.getUniformLocation(prog,'front');function item(o){gl.uniform1f(frontLoc,o.front?1:0);gl.bindBuffer(gl.ARRAY_BUFFER,o.b);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(col,3,gl.FLOAT,false,32,12);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,32,24);gl.bindTexture(gl.TEXTURE_2D,o.texture);gl.uniformMatrix4fv(modelLoc,false,o.model);gl.drawArrays(gl.TRIANGLES,0,o.n)}
+for(let a of [pos,col,uv])gl.enableVertexAttribArray(a);gl.enable(gl.DEPTH_TEST);gl.clearColor(.70,.85,.84,1);
+function render(vp){gl.uniformMatrix4fv(vpLoc,false,vp);gl.uniform1f(gl.getUniformLocation(prog,'brightness'),fade>0?Math.abs(fade-.4)/.4:1);for(const o of (phase==='geologie'?geology:objects))item(o)}
+function delta(t){const dt=lastTime?Math.max(0,Math.min(.075,(t-lastTime)/1000)):0;lastTime=t;return dt}
+function desktop(t){window.requestAnimationFrame(desktop);if(session)return;let dt=delta(t);const held=(...ks)=>Number(ks.some(k=>keys.has(k)));yaw+=dt*1.72*(held('j')-held('l'));headY=1.63;navigate(held('d','arrowright')-held('a','q','arrowleft'),held('z','w','arrowup')-held('s','arrowdown'),yaw,dt);
+ animate(dt);let d=Math.min(devicePixelRatio||1,1.7),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ gl.clearColor(...(phase==='geologie'?[.04,.13,.19,1]:[.70,.85,.84,1]));gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ render(mul(project(w/h),mul(rx(-pitch),mul(ry(-yaw),trans(-x,-y-height(),-z)))))}
+function stick(g){if(!g||g.axes.length<2)return [0,0];const a=g.axes.length>=4?2:0;return [g.axes[a],g.axes[a+1]].map(v=>Math.abs(v)>.16?v:0)}
+function xrFrame(t,frame){const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrFrame);const pose=frame.getViewerPose(space);if(!pose||s.visibilityState==='hidden'){lastTime=0;return}
+ let dt=delta(t),m=pose.transform.matrix,hx=m[12],hz=m[14];headY=m[13];headYaw=Math.atan2(m[8],m[10]);
+ if(wasTracking){let dx=hx-trackX,dz=hz-trackZ;if(Math.hypot(dx,dz)<.65)move(dx*Math.cos(yaw)+dz*Math.sin(yaw),-dx*Math.sin(yaw)+dz*Math.cos(yaw))}
+ wasTracking=true;trackX=hx;trackZ=hz;let turn=0;
+ for(let input of s.inputSources){const [sx,sz]=stick(input.gamepad);if(input.handedness==='right')turn=sx;else navigate(sx,-sz,yaw+headYaw,dt)}
+ if(!snap&&Math.abs(turn)>.62){yaw-=Math.sign(turn)*Math.PI/6;snap=true}if(Math.abs(turn)<.35)snap=false;
+ // Rotate around the tracked head; both eyes share the same virtual body.
+ anchorX=x-hx*Math.cos(yaw)-hz*Math.sin(yaw);anchorZ=z+hx*Math.sin(yaw)-hz*Math.cos(yaw);
+ const offsetY=y+height()-headY;
+ const worldToTracking=mul(ry(-yaw),trans(-anchorX,-offsetY,-anchorZ));
+ animate(dt);gl.clearColor(...(phase==='geologie'?[.04,.13,.19,1]:[.70,.85,.84,1]));gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const body=mul(trans(anchorX,offsetY,anchorZ),ry(yaw));hud.model=mul(body,mul(m,trans(0,phase==='sortie'?-.12:-.44,-1.70)));
+ for(const eye of pose.views){const v=layer.getViewport(eye);gl.viewport(v.x,v.y,v.width,v.height);const vp=mul(eye.projectionMatrix,mul(eye.transform.inverse.matrix,worldToTracking));render(vp);gl.disable(gl.DEPTH_TEST);item(hud);gl.enable(gl.DEPTH_TEST)}}
+async function enterVR(){if(session)return;let s;
+ try{if(!isSecureContext)throw Error('Ouvre la page en HTTPS dans le casque.');if(!navigator.xr)throw Error('Ce navigateur ne propose pas WebXR. Ouvre le lien HTTPS dans le navigateur du casque.');s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});await gl.makeXRCompatible();space=await s.requestReferenceSpace('local-floor');layer=new XRWebGLLayer(s,gl);s.updateRenderState({baseLayer:layer,depthNear:.05,depthFar:120});session=s;wasTracking=false;snap=false;lastTime=0;keys.clear();
+ s.addEventListener('selectstart',e=>{if(phase==='repere'&&predictions.length<questions.length){answer(e.inputSource.handedness==='left');return}if(phase==='bilan'){let p=e.frame.getPose(e.inputSource.targetRaySpace,space);if(p){let m=p.transform.matrix,c=Math.cos(yaw),n=Math.sin(yaw);hitPortal(anchorX+c*m[12]+n*m[14],y+height()-headY+m[13],anchorZ-n*m[12]+c*m[14],-c*m[8]-n*m[10],-m[9],n*m[8]-c*m[10])}return}trigger()});s.addEventListener('squeezestart',posture);
+ s.addEventListener('end',()=>{session=null;layer=null;headY=1.63;wasTracking=false;lastTime=0;keys.clear();gl.bindFramebuffer(gl.FRAMEBUFFER,null);updateHUD();info('Retour en mode écran.')},{once:true});
+ space.addEventListener('reset',()=>wasTracking=false);s.requestAnimationFrame(xrFrame);updateHUD();info('Mode immersif actif.')}
+ catch(e){if(s&&session!==s)await s.end().catch(()=>{});info('Mode casque indisponible. '+e.message)}}
+$('vr').onclick=enterVR;
+cv.addEventListener('click',e=>{if(phase!=='bilan')return;const r=cv.getBoundingClientRect(),sx=(2*(e.clientX-r.left)/r.width-1)*r.width/r.height/1.48,sy=(1-2*(e.clientY-r.top)/r.height)/1.48;const dy=sy*Math.cos(pitch)+Math.sin(pitch),dz=sy*Math.sin(pitch)-Math.cos(pitch);hitPortal(x,y+height(),z,sx*Math.cos(yaw)+dz*Math.sin(yaw),dy,-sx*Math.sin(yaw)+dz*Math.cos(yaw))});
+ reset();window.requestAnimationFrame(desktop);
+</script></html>
